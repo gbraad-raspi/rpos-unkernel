@@ -1,0 +1,70 @@
+name: Raspberry Pi OS rootfs
+
+# Builds the rootfs tarball that distro/rpos/pins.sh points to and publishes
+# it as a GitHub release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag, for example rpos-r1
+        required: true
+        default: rpos-r1
+  push:
+    tags:
+      - 'rpos-*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rootfs-${{ github.event.inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  rootfs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make scripts executable
+        run: |
+          chmod +x tools/*.sh distro/rpos/build.sh \
+            distro/rpos/rootfs/usr/local/sbin/kw-init
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            e2fsprogs fdisk util-linux xz-utils pigz curl
+
+      - name: Build the rootfs tarball
+        run: tools/build-rootfs.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          gh release view "$VERSION" >/dev/null 2>&1 ||
+            gh release create "$VERSION" \
+              --title "Raspberry Pi OS rootfs $VERSION" \
+              --notes "Raspberry Pi OS Lite arm64 rootfs for the unkernel rpos distro."
+          gh release upload "$VERSION" \
+            .build/out/raspios-trixie-arm64-lite-rootfs.tar.gz \
+            .build/out/rootfs.pins.env \
+            --clobber
+
+      - name: Summary
+        run: |
+          {
+            echo "### Raspberry Pi OS rootfs"
+            echo
+            echo '```'
+            cat .build/out/rootfs.pins.env
+            echo '```'
+            ls -lh .build/out/raspios-trixie-arm64-lite-rootfs.tar.gz
+            echo
+            echo "Copy the SHA-256 into distro/rpos/pins.sh as RPOS_SHA256."
+          } >> "$GITHUB_STEP_SUMMARY"

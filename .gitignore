@@ -1,0 +1,11 @@
+.build/
+.output/
+.toolchain/
+*.img
+*.img.xz
+*.tar.gz
+*.tar.zst
+*.ext4
+*.erofs
+*.iso
+vendor/
