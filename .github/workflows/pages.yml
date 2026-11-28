@@ -29,7 +29,8 @@ jobs:
       - name: Make scripts executable
         run: |
           chmod +x tools/*.sh distro/rpos/build.sh \
-            distro/rpos/rootfs/usr/local/sbin/kw-init
+            distro/rpos/rootfs/usr/local/sbin/kw-init \
+            distro/rpos/rootfs/usr/local/sbin/kw-desktop
 
       - uses: actions/setup-node@v4
         with:
@@ -43,7 +44,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential e2fsprogs fdisk util-linux xz-utils pigz \
+            build-essential e2fsprogs fdisk util-linux xz-utils zstd cpio pigz \
             curl gawk make patch meson ninja-build pkg-config flex bison bc m4 cmake
 
       - name: Get unkernel
@@ -58,13 +59,17 @@ jobs:
           tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
           echo "ZIG=$(echo "$RUNNER_TEMP"/zig-x86_64-linux-0.16.0/zig)" >> "$GITHUB_ENV"
 
-      - name: Build the rootfs tarball
+      - name: Build the desktop rootfs tarball
+        env:
+          KEEP_IMAGE: '0'
         run: tools/build-rootfs.sh
 
       - name: Build the page and the erofs image
         env:
           UNKERNEL: ${{ runner.temp }}/unkernel
+          RPOS_TARBALL: ${{ github.workspace }}/.build/out/rpos-desktop-arm64.tar.gz
           KW_DISTRO_FORMATS: erofs
+          KW_EROFS_COMPRESS: zstd,level=19
           KW_DISTRO_HINT: '0'
           PAGES: '1'
           NITRO_PRESET: github_pages

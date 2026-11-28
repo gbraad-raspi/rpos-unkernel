@@ -15,8 +15,9 @@ deployment is GitHub Pages, built and published by
 4. Push to `main`. The workflow builds the rootfs, the erofs image and the page,
    and deploys `.output/public`.
 
-The image is about half a gigabyte. Pages allows a 1 GB site and 100 GB of
-traffic per month. The ext4 image is 1.1 GB and does not fit.
+The image is close to a gigabyte. Pages allows a 1 GB site and 100 GB of
+traffic per month. The ext4 image is larger and does not fit; the page uses
+erofs.
 
 ## A Node server instead
 

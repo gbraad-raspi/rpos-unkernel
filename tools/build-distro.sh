@@ -3,14 +3,16 @@
 #
 #   tools/build-distro.sh [UNKERNEL_DIR]
 #
-# Uses .build/out/raspios-trixie-arm64-lite-rootfs.tar.gz (run
-# tools/build-rootfs.sh first) and .toolchain/zig-* for glimmer when present.
+# Uses .build/out/rpos-desktop-arm64.tar.gz (run tools/build-rootfs.sh first)
+# and .toolchain/zig-* for glimmer when present.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
+# shellcheck source=../rootfs.env
+. "$repo/rootfs.env"
 unkernel=${1:-${UNKERNEL:-"$HOME/Projects/various/unkernel"}}
-rootfs=${RPOS_TARBALL:-"$repo/.build/out/raspios-trixie-arm64-lite-rootfs.tar.gz"}
+rootfs=${RPOS_TARBALL:-"$repo/.build/out/$RPOS_TARBALL_NAME"}
 zig=${ZIG:-$(ls -d "$repo"/.toolchain/zig-*/zig 2>/dev/null | head -1 || true)}
 
 [ -f "$rootfs" ] || {

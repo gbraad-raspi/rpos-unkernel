@@ -1,0 +1,69 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 the rpos-unkernel project.
+# Starts Xorg on the kw framebuffer (the page's display) and the Raspberry
+# Pi OS LXDE session (openbox-rpd, lxpanel-pi, pcmanfm-pi) as the image's
+# user. The kw layer has no logind or systemd, so this is started by kw-init
+# rather than by a display manager.
+
+set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root USER=root
+export XDG_RUNTIME_DIR=/run/kw-x
+export DISPLAY=:0
+mkdir -p "$XDG_RUNTIME_DIR" /tmp/.X11-unix /tmp/.ICE-unix
+chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
+chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix 2>/dev/null
+
+# Rootful Xorg on /dev/fb0 (kwfb), with the base's 10-kw-fb.conf and its
+# evdev input devices (20-kw-input.conf; the image carries the evdev
+# driver, as the base's Alpine and Debian images do). The guest has no
+# virtual terminal:
+# -sharevts and -novtswitch keep Xorg from trying to open /dev/tty0. The
+# page opens its Display window when Xorg opens /dev/fb0.
+# A socket left by an Xorg that is gone (the display was closed, or the
+# server did not start) would keep a new one from starting.
+if [ -S /tmp/.X11-unix/X0 ] && ! pgrep -x Xorg >/dev/null; then
+	rm -f /tmp/.X11-unix/X0
+fi
+if [ ! -S /tmp/.X11-unix/X0 ]; then
+	/usr/bin/Xorg :0 -ac -nolisten tcp -sharevts -novtswitch \
+		>"$XDG_RUNTIME_DIR/xorg.log" 2>&1 &
+	for _ in $(seq 1 100); do
+		[ -S /tmp/.X11-unix/X0 ] && break
+		sleep 0.1
+	done
+fi
+[ -S /tmp/.X11-unix/X0 ] || {
+	echo "kw-desktop: Xorg did not start" >&2
+	cat "$XDG_RUNTIME_DIR/xorg.log" /var/log/Xorg.0.log >&2 2>/dev/null
+	exit 1
+}
+
+# The user's session files: the Pi OS X11 session, without the polkit agent
+# (there is no logind session, so it would show "No session for pid").
+install -d -o user -g user -m 700 /run/user/1000
+mkdir -p /home/user/.config/openbox /home/user/.config/lxsession/rpd-x \
+	/home/user/.config/autostart
+cp -f /etc/xdg/openbox/rpd-rc.xml /home/user/.config/openbox/rpd-rc.xml 2>/dev/null
+sed 's|^polkit/command=.*|polkit/command=|' \
+	/etc/xdg/lxsession/rpd-x/desktop.conf \
+	> /home/user/.config/lxsession/rpd-x/desktop.conf
+for agent in lxpolkit polkit-mate-authentication-agent-1; do
+	printf '[Desktop Entry]\nType=Application\nName=polkit agent\nHidden=true\n' \
+		> "/home/user/.config/autostart/$agent.desktop"
+done
+chown -R user:user /home/user/.config /run/user/1000 2>/dev/null
+
+exec su - user -c '
+	export DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000
+	export XDG_CONFIG_HOME=/home/user/.config
+	export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXDE XDG_SESSION_DESKTOP=LXDE
+	export GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb XCURSOR_SIZE=24
+	export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+	export MOZ_ENABLE_WAYLAND=0 MOZ_USE_XINPUT2=1
+	export MOZ_DISABLE_CONTENT_SANDBOX=1 MOZ_DISABLE_GMP_SANDBOX=1
+	export MOZ_DISABLE_RDD_SANDBOX=1 MOZ_DISABLE_SOCKET_PROCESS_SANDBOX=1
+	export MOZ_DISABLE_UTILITY_SANDBOX=1 MOZ_SHM_NO_SEALS=1
+	export MOZ_ACCELERATED=0 MOZ_WEBRENDER=1 MOZ_X11_EGL=0
+	exec dbus-run-session -- lxsession -s rpd-x -e LXDE'

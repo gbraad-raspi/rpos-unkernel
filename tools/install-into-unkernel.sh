@@ -31,6 +31,6 @@ cp -a "$repo/distro/rpos/." "$distro/"
 echo "installed $distro from $repo/distro/rpos"
 echo
 echo "Build the image with:"
-echo "  RPOS_TARBALL='$repo/.build/out/raspios-trixie-arm64-lite-rootfs.tar.gz' \\"
+echo "  RPOS_TARBALL='$repo/.build/out/rpos-desktop-arm64.tar.gz' \\"
 echo "    KW_DISTRO_FORMATS=ext4 \\"
 echo "    $unkernel/guest/build.sh distro rpos"

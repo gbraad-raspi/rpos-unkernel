@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # The Raspberry Pi OS distro image for unkernel: vendor/build/distro/rpos.
 # {erofs,ext4}, the read-only root that the base initramfs mounts under the
-# root overlay. It is the arm64 Lite image's root file system, trimmed, with
-# the unkernel user and an init that starts the kw layer instead of systemd.
+# root overlay. It is the arm64 desktop image's root file system, trimmed,
+# with the unkernel user and an init that starts the kw layer and the LXDE
+# session instead of systemd.
 #
 #   /usr/sbin/init            -> /usr/local/sbin/kw-init: the kw layer's
 #                             rc, welcome and net, a login shell on hvc0
@@ -40,7 +41,35 @@ if [ -z "${RPOS_TARBALL:-}" ] && [ -z "$RPOS_SHA256" ]; then
 fi
 
 distro_unpack rpos RPOS
+# install_tree strips a header block from every file; it cannot take the
+# empty .keep files, which the loop below creates in the stage instead.
+rm -f "$here"/rootfs/mnt/*/.keep
 install_tree "$here/rootfs" "$stage"
+
+# The desktop image is large. Keep the LXDE session, Chromium and its
+# libraries; drop what the page does not need. The same list is in
+# tools/build-rootfs.sh, so a release tarball that was not trimmed there
+# still fits the 1 GiB GitHub Pages site.
+rm -rf "$stage/boot" "$stage/lib/modules" "$stage/usr/lib/modules" \
+	"$stage/usr/lib/firmware" "$stage/usr/share/doc" "$stage/usr/share/man" \
+	"$stage/usr/share/locale" "$stage/usr/share/info" "$stage/usr/src" \
+	"$stage/usr/include" "$stage/usr/share/help" "$stage/usr/share/userguide" \
+	"$stage/usr/share/pocketsphinx" "$stage/usr/share/python-babel-localedata" \
+	"$stage/usr/share/i18n" "$stage/usr/share/hplip" "$stage/usr/share/liblouis" \
+	"$stage/usr/share/cups" "$stage/usr/lib/cups" \
+	"$stage/usr/lib/udev" "$stage/usr/lib/git-core" "$stage/usr/lib/gcc" \
+	"$stage/usr/lib/raspi-firmware" "$stage/usr/lib/7zip" "$stage/usr/lib/firefox" \
+	"$stage/usr/bin/firefox" "$stage/usr/share/applications/firefox.desktop" \
+	"$stage/opt/vc" "$stage/var/cache/apt" "$stage/var/lib/apt/lists"
+
+# The base init moves /dev, /proc, /sys, /run, /data and a tmpfs onto these
+# directories of the new root (guest/base/initramfs/init). Without them the
+# moves fail, /proc is never mounted, and no shell or desktop starts. The
+# .keep files keep the otherwise empty directories in the tar and the image.
+for d in dev proc sys run data tmp; do
+	mkdir -p "$stage/mnt/$d"
+	: > "$stage/mnt/$d/.keep"
+done
 
 if [ -n "${zig:-}" ] && [ -x "$zig" ]; then
 	install_common "$stage"

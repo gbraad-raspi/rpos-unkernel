@@ -67,6 +67,27 @@ console() { setsid -c /usr/bin/kwbox tty login <>/dev/hvc0 >&0 2>&0 & role[$!]=c
 kwtty() { { /usr/lib/kw/net wait 2>/dev/null; exec /usr/bin/kwbox tty serve; } </dev/null & role[$!]=kwtty; started[$!]=$SECONDS; }
 console
 kwtty
+# The Raspberry Pi OS LXDE desktop on the kw framebuffer: the page's display
+# shows it. kw-desktop starts Xorg on /dev/fb0 and the user's lxsession.
+# The page may open its display after the boot, so wait for /dev/fb0. Like
+# console and kwtty, the function backgrounds its process and returns: an
+# exec here would replace PID 1, and a failed desktop would panic the guest.
+# kw-init starts it again when it ends (an Xorg that did not start, or a
+# display that went and came back).
+desktop() {
+	[ -x /usr/local/sbin/kw-desktop ] || return 0
+	{
+		until [ -e /dev/fb0 ]; do sleep 1; done
+		/usr/local/sbin/kw-desktop
+		# A display that went away, or an Xorg that keeps failing: do not
+		# retry in a tight loop.
+		sleep 5
+	} &
+	role[$!]=desktop; started[$!]=$SECONDS
+}
+console
+kwtty
+desktop
 # D-Bus's machine id, once per machine (the image has none, else every
 # machine would share it): dbus-daemon's postinst makes it on a Raspberry Pi OS
 # system. A second later: made here at once, it delays the prompt by 15 ms

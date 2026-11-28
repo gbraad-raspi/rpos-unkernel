@@ -31,7 +31,8 @@ jobs:
       - name: Make scripts executable
         run: |
           chmod +x tools/*.sh distro/rpos/build.sh \
-            distro/rpos/rootfs/usr/local/sbin/kw-init
+            distro/rpos/rootfs/usr/local/sbin/kw-init \
+            distro/rpos/rootfs/usr/local/sbin/kw-desktop
 
       - name: Install tools
         run: |
@@ -40,6 +41,8 @@ jobs:
             e2fsprogs fdisk util-linux xz-utils pigz curl
 
       - name: Build the rootfs tarball
+        env:
+          KEEP_IMAGE: '0'
         run: tools/build-rootfs.sh
 
       - name: Publish the release
@@ -50,9 +53,9 @@ jobs:
           gh release view "$VERSION" >/dev/null 2>&1 ||
             gh release create "$VERSION" \
               --title "Raspberry Pi OS rootfs $VERSION" \
-              --notes "Raspberry Pi OS Lite arm64 rootfs for the unkernel rpos distro."
+              --notes "Raspberry Pi OS desktop arm64 rootfs for the unkernel rpos distro."
           gh release upload "$VERSION" \
-            .build/out/raspios-trixie-arm64-lite-rootfs.tar.gz \
+            .build/out/rpos-desktop-arm64.tar.gz \
             .build/out/rootfs.pins.env \
             --clobber
 
@@ -64,7 +67,7 @@ jobs:
             echo '```'
             cat .build/out/rootfs.pins.env
             echo '```'
-            ls -lh .build/out/raspios-trixie-arm64-lite-rootfs.tar.gz
+            ls -lh .build/out/rpos-desktop-arm64.tar.gz
             echo
             echo "Copy the SHA-256 into distro/rpos/pins.sh as RPOS_SHA256."
           } >> "$GITHUB_STEP_SUMMARY"
