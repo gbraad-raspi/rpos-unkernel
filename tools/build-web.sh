@@ -56,12 +56,21 @@ node "$unkernel/guest/tools/distros-json.mjs" "$distro_dir" --bundle "$bundle"
 if [ ! -x "$unkernel/web/node_modules/.bin/vite" ]; then
     (cd "$unkernel" && pnpm install --frozen-lockfile)
 fi
+# The page's absolute image path (/distros/<name>-<sha>.erofs) does not work
+# under the GitHub Pages project path; make it relative, and restore the
+# checkout afterwards.
+kernel_ts="$unkernel/web/scripts/kernel.ts"
+if [ -f "$kernel_ts" ] && grep -q 'd\.url = `/distros/' "$kernel_ts"; then
+    cp "$kernel_ts" "$kernel_ts.rpos-base.bak"
+    trap 'mv "$kernel_ts.rpos-base.bak" "$kernel_ts"' EXIT
+    sed -i 's|d\.url = `/distros/|d.url = `./distros/|' "$kernel_ts"
+fi
 (cd "$unkernel/web" &&
     KW_KERNEL="$bundle" \
     KW_DISTROS="$distro_dir" \
     KW_GL="${KW_GL:-0}" \
     KW_VK="${KW_VK:-0}" \
-        pnpm build)
+        pnpm exec vite build --base=./)
 
 # 5. The deployable Node server.
 rm -rf "$repo/.output"
